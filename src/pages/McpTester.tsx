@@ -7,8 +7,8 @@ import { useProject } from '../stores/project';
 import { api, API_BASE } from '../lib/api';
 import styles from './McpTester.module.css';
 
-// Derive MCP URL from API_BASE
-const DEFAULT_MCP_URL = `${API_BASE}/mcp`;
+// Derive MCP URL from API_BASE, ensuring it's always absolute for display in setup commands
+const DEFAULT_MCP_URL = `${API_BASE || window.location.origin}/mcp`;
 
 interface McpToolProperty {
   type: string;
