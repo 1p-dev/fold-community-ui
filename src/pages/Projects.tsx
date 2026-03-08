@@ -68,13 +68,16 @@ export function Projects() {
   const [groupNames, setGroupNames] = useState<string[]>([]);
   const [projectGroup, setProjectGroup] = useState('');
 
-  const { isLoading } = useSWR('projects', () => api.listProjects({ limit: PAGE_SIZE, offset: 0 }), {
+  const { isLoading, data: swrData } = useSWR('projects', () => api.listProjects({ limit: PAGE_SIZE, offset: 0 }), {
     refreshInterval: 10000,
     onSuccess: (data) => {
       setAllProjects(data.projects);
       setTotal(data.total);
     },
   });
+
+  // True when we haven't received any data yet (first load or cache miss)
+  const showSkeleton = isLoading || (!swrData && allProjects.length === 0);
 
   // Fetch group names for autocomplete
   useEffect(() => {
@@ -412,8 +415,16 @@ export function Projects() {
       </div>
 
       {/* Content */}
-      {isLoading ? (
-        <div className={styles.loading}>Loading projects...</div>
+      {showSkeleton ? (
+        <div className={styles.projectGrid}>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className={`${styles.projectCard} ${styles.skeletonCard}`}>
+              <div className={styles.skeletonLine} style={{ width: '60%', height: '1rem', marginBottom: '0.5rem' }} />
+              <div className={styles.skeletonLine} style={{ width: '40%', height: '0.75rem', marginBottom: '1rem' }} />
+              <div className={styles.skeletonLine} style={{ width: '80%', height: '0.75rem' }} />
+            </div>
+          ))}
+        </div>
       ) : projects?.length === 0 ? (
         <EmptyState
           icon={

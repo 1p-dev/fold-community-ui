@@ -330,7 +330,7 @@ export function Settings() {
         const data: LLMProviderCreateRequest = {
           name: providerName,
           auth_type: formData.get('auth_type') as 'api_key' | 'oauth',
-          api_key: formData.get('api_key') as string || undefined,
+          api_key: (formData.get('api_key') as string)?.trim() || undefined,
           priority: formData.get('priority') ? Number(formData.get('priority')) : undefined,
           enabled: formData.get('enabled') === 'on',
           config: Object.keys(config).length > 0 ? config : undefined,
@@ -352,11 +352,12 @@ export function Settings() {
         const endpoint = formData.get('endpoint') as string;
         if (endpoint) config.endpoint = endpoint;
 
-        const providerName = formData.get('name') as 'gemini' | 'openai' | 'ollama';
+        const providerName = formData.get('name') as 'gemini' | 'openai' | 'ollama' | 'openrouter';
+        const rawApiKey = providerName !== 'ollama' ? (formData.get('api_key') as string)?.trim() : undefined;
         const data: EmbeddingProviderCreateRequest = {
           name: providerName,
           auth_type: 'api_key',
-          api_key: providerName !== 'ollama' ? formData.get('api_key') as string : undefined,
+          api_key: rawApiKey || undefined,
           priority: formData.get('priority') ? Number(formData.get('priority')) : undefined,
           search_priority: formData.get('search_priority') ? Number(formData.get('search_priority')) : undefined,
           enabled: formData.get('enabled') === 'on',
