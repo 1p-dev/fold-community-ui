@@ -17,7 +17,7 @@ export function Projects() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Debounced search -- updates SWR key after 300ms of inactivity
   const handleSearchChange = useCallback((value: string) => {
