@@ -602,11 +602,12 @@ class FoldApiClient {
   }
 
   // Protected endpoints
-  async getProjects(params?: { limit?: number; offset?: number; group?: string }): Promise<{ projects: Project[]; total: number; offset: number; limit: number }> {
+  async getProjects(params?: { limit?: number; offset?: number; group?: string; name?: string }): Promise<{ projects: Project[]; total: number; offset: number; limit: number }> {
     const searchParams = new URLSearchParams();
     if (params?.limit) searchParams.set('limit', String(params.limit));
     if (params?.offset) searchParams.set('offset', String(params.offset));
     if (params?.group) searchParams.set('group', params.group);
+    if (params?.name) searchParams.set('name', params.name);
     const qs = searchParams.toString();
     return this._fetch<{ projects: Project[]; total: number; offset: number; limit: number }>(`/projects${qs ? '?' + qs : ''}`);
   }
@@ -1131,7 +1132,7 @@ export const api = {
   },
 
   // Projects
-  listProjects: async (params?: { limit?: number; offset?: number; group?: string }): Promise<{ projects: Project[]; total: number }> => {
+  listProjects: async (params?: { limit?: number; offset?: number; group?: string; name?: string }): Promise<{ projects: Project[]; total: number }> => {
     return apiClient.getProjects(params);
   },
   getProjectGroups: () => apiClient.getProjectGroups(),
