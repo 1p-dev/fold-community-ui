@@ -658,10 +658,17 @@ class FoldApiClient {
 
   // Repository methods removed - projects now include repository info directly
 
-  /** Trigger a reindex of the project's codebase */
-  async reindexProject(projectId: string): Promise<void> {
+  /** Trigger a reindex of the project's codebase.
+   *
+   * With `force`, every file is re-summarised from scratch (bypassing the
+   * unchanged-file skip) -- a true full rebuild of the project's index.
+   * Without it, only new, changed, or format-outdated files are processed.
+   */
+  async reindexProject(projectId: string, force = false): Promise<void> {
     return this._fetch<void>(`/projects/${projectId}/reindex`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ force }),
     });
   }
 
@@ -1148,7 +1155,7 @@ export const api = {
     apiClient.updateAlgorithmConfig(projectId, config),
 
   // Project actions (reindex, sync)
-  reindexProject: (projectId: string) => apiClient.reindexProject(projectId),
+  reindexProject: (projectId: string, force = false) => apiClient.reindexProject(projectId, force),
   syncProject: (projectId: string) => apiClient.syncProject(projectId),
   syncCommits: (projectId: string, limit?: number) => apiClient.syncCommits(projectId, limit),
 

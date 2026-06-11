@@ -969,10 +969,13 @@ export function ProjectDetail() {
   const handleIndex = async () => {
     if (!project) return;
     const isRemote = project.provider !== 'local';
-    if (!confirm(isRemote ? 'Reindex will re-process all files. Continue?' : 'Scan and index all files in this project?')) return;
+    const warning = isRemote
+      ? 'Fully re-index this project? Every file is re-summarised from scratch -- this rebuilds the entire index and can take hours on large projects.'
+      : 'Fully scan and re-index this project? Every file is re-summarised from scratch -- this rebuilds the entire index and can take hours on large projects.';
+    if (!confirm(warning)) return;
     setIndexing(true);
     try {
-      await api.reindexProject(project.id);
+      await api.reindexProject(project.id, true);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to index');
     } finally {
