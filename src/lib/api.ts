@@ -679,9 +679,19 @@ class FoldApiClient {
     });
   }
 
-  /** Trigger a sync of git commits as memories */
-  async syncCommits(projectId: string, limit?: number): Promise<void> {
-    const query = limit ? `?limit=${limit}` : '';
+  /**
+   * Trigger a sync of git commits as memories.
+   *
+   * By default the server walks the full history since the last synced
+   * commit (paginated; all of it on first sync). `limit` caps the number
+   * of commits fetched. `force` ignores the stored cursor and rewrites
+   * existing commit memories.
+   */
+  async syncCommits(projectId: string, limit?: number, force?: boolean): Promise<void> {
+    const params = new URLSearchParams();
+    if (limit) params.set('limit', String(limit));
+    if (force) params.set('force', 'true');
+    const query = params.size > 0 ? `?${params.toString()}` : '';
     return this._fetch<void>(`/projects/${projectId}/sync-commits${query}`, {
       method: 'POST',
     });
@@ -1157,7 +1167,8 @@ export const api = {
   // Project actions (reindex, sync)
   reindexProject: (projectId: string, force = false) => apiClient.reindexProject(projectId, force),
   syncProject: (projectId: string) => apiClient.syncProject(projectId),
-  syncCommits: (projectId: string, limit?: number) => apiClient.syncCommits(projectId, limit),
+  syncCommits: (projectId: string, limit?: number, force?: boolean) =>
+    apiClient.syncCommits(projectId, limit, force),
 
   // Memories
   listMemories: async (
