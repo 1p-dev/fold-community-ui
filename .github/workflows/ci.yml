@@ -1,10 +1,12 @@
 name: CI
 
+# Runs on pull requests only. Direct pushes to main are covered by the
+# tag-triggered Docker build, which compiles the same bundle; running CI
+# there too just duplicated every release in the Actions list.
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   build-and-lint:

@@ -1,5 +1,7 @@
-# Build stage
-FROM node:20-alpine AS builder
+# Build stage. Runs on the native build platform: the JS bundle is
+# platform-independent, so emulating this stage per target arch (QEMU)
+# only burns 10-20 minutes when the layer cache misses.
+FROM --platform=$BUILDPLATFORM node:20-alpine AS builder
 
 WORKDIR /app
 
