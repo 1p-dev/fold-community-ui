@@ -958,6 +958,7 @@ export function ProjectDetail() {
   const [indexing, setIndexing] = useState(false);
   const [syncingCommits, setSyncingCommits] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [reindexModalOpen, setReindexModalOpen] = useState(false);
 
   const { data: project, isLoading, error } = useSWR<Project>(
     projectId ? `project-${projectId}` : null,
@@ -968,16 +969,17 @@ export function ProjectDetail() {
     mutate(`project-${projectId}`);
   }, [projectId]);
 
-  const handleIndex = async () => {
+  const handleIndex = async (force: boolean) => {
     if (!project) return;
-    const isRemote = project.provider !== 'local';
-    const warning = isRemote
-      ? 'Fully re-index this project? Every file is re-summarised from scratch -- this rebuilds the entire index and can take hours on large projects.'
-      : 'Fully scan and re-index this project? Every file is re-summarised from scratch -- this rebuilds the entire index and can take hours on large projects.';
-    if (!confirm(warning)) return;
+    setReindexModalOpen(false);
+    if (force) {
+      const warning =
+        'Fully re-index this project? Every file is re-summarised from scratch -- this rebuilds the entire index and can take hours on large projects.';
+      if (!confirm(warning)) return;
+    }
     setIndexing(true);
     try {
-      await api.reindexProject(project.id, true);
+      await api.reindexProject(project.id, force);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to index');
     } finally {
@@ -1055,7 +1057,7 @@ export function ProjectDetail() {
         </div>
         <button
           className={styles.headerActionBtn}
-          onClick={handleIndex}
+          onClick={() => setReindexModalOpen(true)}
           disabled={indexing}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1150,6 +1152,35 @@ export function ProjectDetail() {
         {tab === 'weights' && <ProjectSettings projectId={projectId!} />}
         {tab === 'advanced' && <AdvancedSettings projectId={projectId!} />}
       </div>
+
+      <Modal
+        isOpen={reindexModalOpen}
+        onClose={() => setReindexModalOpen(false)}
+        title={project.provider !== 'local' ? 'Reindex Project' : 'Scan & Index Project'}
+        footer={
+          <>
+            <button className={styles.cancelBtn} onClick={() => setReindexModalOpen(false)}>
+              Cancel
+            </button>
+            <button className={styles.dangerBtn} onClick={() => handleIndex(true)}>
+              Full Re-index
+            </button>
+            <button className={styles.saveBtn} onClick={() => handleIndex(false)}>
+              Index New & Changed
+            </button>
+          </>
+        }
+      >
+        <p>
+          <strong>Index new & changed</strong> runs a normal indexing pass: only new,
+          modified or format-outdated files are processed. Unchanged files are skipped.
+        </p>
+        <p>
+          <strong>Full re-index</strong> rebuilds the entire index from scratch. Every
+          file is re-summarised, which can take hours on large projects. You will be
+          asked to confirm.
+        </p>
+      </Modal>
 
       <Modal
         isOpen={syncModalOpen}
