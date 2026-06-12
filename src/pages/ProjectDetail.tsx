@@ -7,6 +7,7 @@ import type { Project, ProjectStatus, GitHubBranch, FlushResult } from '../lib/a
 import { useAuth } from '../stores/auth';
 import { ProjectSettings } from '../components/ProjectSettings';
 import { ProjectMemberManager } from '../components/ProjectMemberManager';
+import { Modal } from '../components/ui';
 import styles from './ProjectDetail.module.css';
 
 function formatBytes(bytes: number): string {
@@ -956,6 +957,7 @@ export function ProjectDetail() {
   const [tab, setTab] = useState<'status' | 'info' | 'weights' | 'members' | 'advanced'>('status');
   const [indexing, setIndexing] = useState(false);
   const [syncingCommits, setSyncingCommits] = useState(false);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
 
   const { data: project, isLoading, error } = useSWR<Project>(
     projectId ? `project-${projectId}` : null,
@@ -983,11 +985,12 @@ export function ProjectDetail() {
     }
   };
 
-  const handleSyncCommits = async () => {
+  const handleSyncCommits = async (force: boolean) => {
     if (!project) return;
+    setSyncModalOpen(false);
     setSyncingCommits(true);
     try {
-      await api.syncCommits(project.id);
+      await api.syncCommits(project.id, undefined, force);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to sync commits');
     } finally {
@@ -1066,7 +1069,7 @@ export function ProjectDetail() {
         {project.provider !== 'local' && (
           <button
             className={styles.headerActionBtn}
-            onClick={handleSyncCommits}
+            onClick={() => setSyncModalOpen(true)}
             disabled={syncingCommits}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1147,6 +1150,35 @@ export function ProjectDetail() {
         {tab === 'weights' && <ProjectSettings projectId={projectId!} />}
         {tab === 'advanced' && <AdvancedSettings projectId={projectId!} />}
       </div>
+
+      <Modal
+        isOpen={syncModalOpen}
+        onClose={() => setSyncModalOpen(false)}
+        title="Sync Commits"
+        footer={
+          <>
+            <button className={styles.cancelBtn} onClick={() => setSyncModalOpen(false)}>
+              Cancel
+            </button>
+            <button className={styles.dangerBtn} onClick={() => handleSyncCommits(true)}>
+              Re-sync All
+            </button>
+            <button className={styles.saveBtn} onClick={() => handleSyncCommits(false)}>
+              Sync New Commits
+            </button>
+          </>
+        }
+      >
+        <p>
+          <strong>Sync new commits</strong> picks up commits made since the last sync.
+        </p>
+        <p>
+          <strong>Re-sync all</strong> ignores the sync cursor and rewrites every commit
+          memory from scratch. Use it if commit history was rewritten or earlier syncs
+          look incomplete.
+        </p>
+        <p>Neither option touches the file index.</p>
+      </Modal>
     </motion.div>
   );
 }
