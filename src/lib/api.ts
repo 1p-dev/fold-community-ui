@@ -159,8 +159,9 @@ export interface GitHubBranch {
 }
 
 export interface AlgorithmConfig {
-  strength_weight: number;       // 0.0-1.0, default 0.3
-  decay_half_life_days: number;  // min 1.0, default 30.0
+  strength_weight: number;        // 0.0-1.0, default 0.3
+  decay_half_life_days: number;   // min 1.0, default 30.0
+  decay_strength_floor: number;   // 0.0-1.0, default 0.5; recency curve floor (1=off, 0=unbounded)
 }
 
 // Project Status Types

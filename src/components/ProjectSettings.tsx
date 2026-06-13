@@ -7,6 +7,7 @@ import styles from './ProjectSettings.module.css';
 interface AlgorithmConfig {
   strength_weight: number;
   decay_half_life_days: number;
+  decay_strength_floor: number;
 }
 
 interface ProjectSettingsProps {
@@ -21,6 +22,7 @@ export function ProjectSettings({ projectId }: ProjectSettingsProps) {
 
   const [strengthWeight, setStrengthWeight] = useState(0.3);
   const [decayHalfLife, setDecayHalfLife] = useState(30);
+  const [strengthFloor, setStrengthFloor] = useState(0.5);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -30,6 +32,9 @@ export function ProjectSettings({ projectId }: ProjectSettingsProps) {
     if (config) {
       setStrengthWeight(config.strength_weight);
       setDecayHalfLife(config.decay_half_life_days);
+      if (typeof config.decay_strength_floor === 'number') {
+        setStrengthFloor(config.decay_strength_floor);
+      }
     }
   }, [config]);
 
@@ -43,6 +48,7 @@ export function ProjectSettings({ projectId }: ProjectSettingsProps) {
       await api.updateAlgorithmConfig(projectId, {
         strength_weight: strengthWeight,
         decay_half_life_days: decayHalfLife,
+        decay_strength_floor: strengthFloor,
       });
 
       mutate(`algorithm-config-${projectId}`);
@@ -118,8 +124,31 @@ export function ProjectSettings({ projectId }: ProjectSettingsProps) {
               <span>365 days (slow)</span>
             </div>
             <p className={styles.hint}>
-              How quickly old memories fade. After this many days, content strength drops to 50%.
-              Lower values mean more aggressive recency bias.
+              How quickly old memories fade. After this many days, content strength drops halfway
+              to the floor below. Lower values mean more aggressive recency bias.
+            </p>
+          </div>
+
+          <div className={styles.sliderGroup}>
+            <div className={styles.sliderHeader}>
+              <label className={styles.label}>Recency Floor</label>
+              <span className={styles.sliderValue}>{(strengthFloor * 100).toFixed(0)}%</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={strengthFloor * 100}
+              onChange={(e) => setStrengthFloor(Number(e.target.value) / 100)}
+              className={styles.slider}
+            />
+            <div className={styles.sliderLabels}>
+              <span>0% (fades to nothing)</span>
+              <span>100% (no decay)</span>
+            </div>
+            <p className={styles.hint}>
+              How far an item's recency strength can fall as it ages, before it plateaus.
+              A higher floor keeps old-but-relevant content competitive; at 100% age is ignored entirely.
             </p>
           </div>
         </div>
