@@ -7,6 +7,21 @@ React web interface for the [Fold](https://github.com/1p-dev/fold-community) sem
 - **[Fold Server](https://github.com/1p-dev/fold-community)** -- The backend. You need a running Fold server before deploying this UI.
 - **[Engram](https://github.com/1p-dev/fold-community)** -- Learning agent for AI memory. Gives agents structured, tiered memory on top of Fold. Fold handles long-term semantic search; Engram handles what the agent actively remembers and forgets.
 
+## Local development and releases
+
+For local development, run:
+
+```powershell
+npm install
+npm run dev
+```
+
+Set `VITE_API_URL` when the Fold API is not available at `http://localhost:8765`.
+
+Release the UI from this repository only. Bump the version in `package.json`, commit the change, then create and push the matching `vX.Y.Z` tag. The tag push builds and publishes `ghcr.io/1p-dev/fold-community-ui` through CI.
+
+Do not build locally before publishing unless the user asks. Check recent tags before creating a new one, and ensure the tag points at the version-bump commit.
+
 ---
 
 ## Prerequisites
@@ -181,6 +196,10 @@ When you reference a memory (read the linked file or use it in conversation), te
 ### Spawning
 
 To spawn Engram: read `.claude/agents/engram-ui.md`, then use the Task tool with `subagent_type: "general-purpose"`. The prompt must start with the full contents of the agent file, followed by `---`, followed by your command. This ensures Engram runs with its own instructions, not as a generic agent.
+
+### Running Engram
+
+When the user asks to ‘run Engram’ without naming a specific command, first inspect `internal-notes/` and process every pending inbox file. Do not run `Sleep` alone while inbox material is pending. Preserve important platform facts, chronology, rationale, resolutions, and operational context so future agents can understand what happened. Remove an inbox file only after Engram has captured its useful event and concept knowledge.
 
 ### Updating
 
