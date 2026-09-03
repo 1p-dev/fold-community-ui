@@ -1140,7 +1140,7 @@ export const api = {
       status: j.status,
       project_id: j.project_id,
       progress: j.total_items && j.processed_items !== undefined
-        ? j.processed_items / j.total_items
+        ? Math.min(1, j.processed_items / j.total_items)
         : undefined,
       created_at: j.created_at,
       started_at: j.started_at,
@@ -1286,7 +1286,7 @@ export const api = {
       retry_count: j.retry_count,
       max_retries: j.max_retries,
       progress: j.total_items && j.processed_items !== undefined
-        ? j.processed_items / j.total_items
+        ? Math.min(1, j.processed_items / j.total_items)
         : undefined,
       created_at: j.created_at,
       started_at: j.started_at,
@@ -1312,7 +1312,7 @@ export const api = {
         retry_count: j.retry_count,
         max_retries: j.max_retries,
         progress: j.total_items && j.processed_items !== undefined
-          ? j.processed_items / j.total_items
+          ? Math.min(1, j.processed_items / j.total_items)
           : undefined,
         created_at: j.created_at,
         started_at: j.started_at,
@@ -1340,7 +1340,7 @@ export const api = {
       retry_count: j.retry_count,
       max_retries: j.max_retries,
       progress: j.total_items && j.processed_items !== undefined
-        ? j.processed_items / j.total_items
+        ? Math.min(1, j.processed_items / j.total_items)
         : undefined,
       created_at: j.created_at,
       started_at: j.started_at,
