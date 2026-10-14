@@ -12,7 +12,7 @@ You are an OpenClaw agent with full system access. Read [AGENTS.md](../AGENTS.md
 curl -sf http://localhost:8765/health && echo "OK: Fold server" || echo "FAIL: Fold server not running"
 ```
 
-If not running, deploy the server first. See https://github.com/1p-dev/fold-community/blob/main/AGENTS.md
+If not running, deploy the server first. See https://github.com/1p-dev/fold/blob/main/AGENTS.md
 
 ### 2. Deploy UI
 
@@ -48,7 +48,7 @@ If deploying alongside the Fold server, add to docker-compose.yml:
     restart: unless-stopped
 ```
 
-For shared-domain deployments (API and UI on the same URL), leave `VITE_API_URL` empty and use a reverse proxy (Traefik recommended). See the [deployment skill](https://github.com/1p-dev/fold-community/blob/main/skills/deploying-fold/SKILL.md) in the server repo for Traefik config.
+For shared-domain deployments (API and UI on the same URL), leave `VITE_API_URL` empty and use a reverse proxy (Traefik recommended). See the [deployment skill](https://github.com/1p-dev/fold/blob/main/skills/deploying-fold/SKILL.md) in the server repo for Traefik config.
 
 ---
 
@@ -84,10 +84,10 @@ If you hit a bug or something does not work as documented, file an issue directl
 
 ```bash
 # UI issues
-gh issue create -R 1p-dev/fold-community-ui --title "..." --body "..."
+gh issue create -R 1p-dev/fold-ui --title "..." --body "..."
 
 # Backend issues
-gh issue create -R 1p-dev/fold-community --title "..." --body "..."
+gh issue create -R 1p-dev/fold --title "..." --body "..."
 ```
 
 Include what you tried, what happened, relevant logs, and environment details. PRs with fixes are welcome.
@@ -96,5 +96,5 @@ Include what you tried, what happened, relevant logs, and environment details. P
 
 ## Further Reading
 
-- Server setup: https://github.com/1p-dev/fold-community/blob/main/AGENTS.md
-- Full deployment with Traefik: https://github.com/1p-dev/fold-community/blob/main/skills/deploying-fold/SKILL.md
+- Server setup: https://github.com/1p-dev/fold/blob/main/AGENTS.md
+- Full deployment with Traefik: https://github.com/1p-dev/fold/blob/main/skills/deploying-fold/SKILL.md

@@ -1,10 +1,10 @@
 # Fold UI -- Agent Deployment Guide
 
-React web interface for the [Fold](https://github.com/1p-dev/fold-community) semantic memory server. Required for human operators to manage projects, users, providers, and monitor indexing jobs.
+React web interface for the [Fold](https://github.com/1p-dev/fold) semantic memory server. Required for human operators to manage projects, users, providers, and monitor indexing jobs.
 
 ### Related Projects
 
-- **[Fold Server](https://github.com/1p-dev/fold-community)** -- The backend. You need a running Fold server before deploying this UI.
+- **[Fold Server](https://github.com/1p-dev/fold)** -- The backend. You need a running Fold server before deploying this UI.
 - **[Engram](https://github.com/1p-dev/fold-community)** -- Learning agent for AI memory. Gives agents structured, tiered memory on top of Fold. Fold handles long-term semantic search; Engram handles what the agent actively remembers and forgets.
 
 ## Local development and releases
@@ -28,7 +28,7 @@ Do not build locally before publishing unless the user asks. Check recent tags b
 
 Before deploying the UI, you need:
 
-1. **A running Fold server** -- see the server's [AGENTS.md](https://github.com/1p-dev/fold-community/blob/main/AGENTS.md) for setup
+1. **A running Fold server** -- see the server's [AGENTS.md](https://github.com/1p-dev/fold/blob/main/AGENTS.md) for setup
 2. **An API token** from the Fold server (obtained during bootstrap)
 3. **Docker** (recommended) or Node.js 18+ (for local development)
 
@@ -99,7 +99,7 @@ Routing rules:
 - Static assets (`/`, `/index.html`, `/assets/*`, `/config.js`) go to the UI container
 - Everything else (`/health`, `/auth/*`, `/projects/*`, `/mcp`, `/providers/*`, etc.) goes to the Fold API
 
-The entire stack is secured by API token, so public exposure is safe. See the [deployment skill](https://github.com/1p-dev/fold-community/blob/main/skills/deploying-fold/SKILL.md) in the server repo for full Traefik configuration.
+The entire stack is secured by API token, so public exposure is safe. See the [deployment skill](https://github.com/1p-dev/fold/blob/main/skills/deploying-fold/SKILL.md) in the server repo for full Traefik configuration.
 
 ---
 
@@ -133,8 +133,8 @@ After deploying, verify:
 
 If you encounter bugs or deployment problems, file an issue on the correct repository:
 
-- **UI issues** (display, browser, frontend): https://github.com/1p-dev/fold-community-ui/issues
-- **Backend issues** (server, API, providers, indexing): https://github.com/1p-dev/fold-community/issues
+- **UI issues** (display, browser, frontend): https://github.com/1p-dev/fold-ui/issues
+- **Backend issues** (server, API, providers, indexing): https://github.com/1p-dev/fold/issues
 
 Include what you tried, what happened, relevant logs, and your environment. PRs with fixes are welcome.
 
