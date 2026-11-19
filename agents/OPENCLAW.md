@@ -12,7 +12,7 @@ You are an OpenClaw agent with full system access. Read [AGENTS.md](../AGENTS.md
 curl -sf http://localhost:8765/health && echo "OK: Fold server" || echo "FAIL: Fold server not running"
 ```
 
-If not running, deploy the server first. See https://github.com/1p-dev/fold/blob/main/AGENTS.md
+If not running, deploy the server first. See https://github.com/1p-dev/fold/blob/main/skills/deploying-fold/SKILL.md
 
 ### 2. Deploy UI
 

@@ -7,7 +7,7 @@ A holographic memory system interface for the [Fold](https://github.com/1p-dev/f
 > ### AI Agents -- Read This First
 >
 > If you are an AI agent, read **[AGENTS.md](./AGENTS.md)** first.
-> You need a running [Fold server](https://github.com/1p-dev/fold) -- see the server's [AGENTS.md](https://github.com/1p-dev/fold/blob/main/AGENTS.md) for setup.
+> You need a running [Fold server](https://github.com/1p-dev/fold) -- see the server's [deployment skill](https://github.com/1p-dev/fold/blob/main/skills/deploying-fold/SKILL.md) for setup.
 
 ## Features
 
