@@ -1,5 +1,13 @@
 # Fold UI -- Agent Deployment Guide
 
+## Read this first
+
+- This file is for everyone who works on this repo: any agent, any tool, any developer. Keep it true for all of them.
+- Keep local information out of it: nothing about one person's machine, paths, accounts or team setup. That belongs in your own tool's settings or memory.
+- Do not assume a tool. Some agents reading this will not have the tools others have.
+
+This repo is small enough to work in by reading its files (100 code files or fewer). Decided 19 November 2026; look again only if that clearly changes.
+
 React web interface for the [Fold](https://github.com/1p-dev/fold) semantic memory server. Required for human operators to manage projects, users, providers, and monitor indexing jobs.
 
 ### Related Projects
