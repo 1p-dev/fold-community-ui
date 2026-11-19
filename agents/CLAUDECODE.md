@@ -16,7 +16,7 @@ Check yourself:
 curl -sf http://localhost:8765/health && echo "OK" || echo "Fold server not running"
 ```
 
-If not running, the server must be deployed first. See https://github.com/1p-dev/fold/blob/main/AGENTS.md
+If not running, the server must be deployed first. See https://github.com/1p-dev/fold/blob/main/skills/deploying-fold/SKILL.md
 
 ### 2. Check Docker
 
