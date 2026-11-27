@@ -12,6 +12,7 @@ jobs:
   build-and-lint:
     # Our build box, not a GitHub-hosted runner. Pull requests from forks
     # never reach it: only branches of this repository run there.
+    # On our build box: keep the own-branch guard below.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [hosted, ubuntu-24.04]
     steps:
