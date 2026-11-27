@@ -10,7 +10,10 @@ on:
 
 jobs:
   build-and-lint:
-    runs-on: ubuntu-latest
+    # Our build box, not a GitHub-hosted runner. Pull requests from forks
+    # never reach it: only branches of this repository run there.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [hosted, ubuntu-24.04]
     steps:
       - uses: actions/checkout@v4
 
