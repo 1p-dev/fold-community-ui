@@ -16,7 +16,7 @@ Check yourself:
 curl -sf http://localhost:8765/health && echo "OK" || echo "Fold server not running"
 ```
 
-If not running, the server must be deployed first. See https://github.com/1p-dev/fold/blob/main/skills/deploying-fold/SKILL.md
+If not running, the server must be deployed first. See https://github.com/1p-dev/fold-community/blob/main/skills/deploying-fold/SKILL.md
 
 ### 2. Check Docker
 
@@ -99,7 +99,7 @@ This requires a browser. Tell the human:
 
 If you hit a bug or something does not work as documented, file an issue:
 
-- **UI problems**: https://github.com/1p-dev/fold-ui/issues
-- **Backend problems**: https://github.com/1p-dev/fold/issues
+- **UI problems**: https://github.com/1p-dev/fold-community-ui/issues
+- **Backend problems**: https://github.com/1p-dev/fold-community/issues
 
 You can draft the issue and have the human submit it, or use `gh issue create` if the GitHub CLI is available.

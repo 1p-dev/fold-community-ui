@@ -1,13 +1,13 @@
 # Fold UI
 
-A holographic memory system interface for the [Fold](https://github.com/1p-dev/fold) semantic memory server.
+A holographic memory system interface for the [Fold Community](https://github.com/1p-dev/fold-community) semantic memory server.
 
 ![Fold UI](https://img.shields.io/badge/React-19-blue) ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue) ![Vite](https://img.shields.io/badge/Vite-7-purple)
 
 > ### AI Agents -- Read This First
 >
 > If you are an AI agent, read **[AGENTS.md](./AGENTS.md)** first.
-> You need a running [Fold server](https://github.com/1p-dev/fold) -- see the server's [deployment skill](https://github.com/1p-dev/fold/blob/main/skills/deploying-fold/SKILL.md) for setup.
+> You need a running [Fold server](https://github.com/1p-dev/fold-community) -- see the server's [deployment skill](https://github.com/1p-dev/fold-community/blob/main/skills/deploying-fold/SKILL.md) for setup.
 
 ## Features
 
@@ -35,7 +35,7 @@ A holographic memory system interface for the [Fold](https://github.com/1p-dev/f
 
 ### Prerequisites
 
-- A running [Fold server](https://github.com/1p-dev/fold) instance
+- A running [Fold server](https://github.com/1p-dev/fold-community) instance
 
 ### Option A: Pre-built Image (Recommended)
 
@@ -69,7 +69,7 @@ The `VITE_API_URL` is configured at container startup (runtime), so you can chan
 ### Option B: Build from Source
 
 ```bash
-git clone https://github.com/1p-dev/fold-ui.git
+git clone https://github.com/1p-dev/fold-community-ui.git
 cd fold-ui
 docker compose up -d --build
 ```
