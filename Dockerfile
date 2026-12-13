@@ -20,6 +20,12 @@ RUN npm run build
 # Production stage - serve with nginx
 FROM nginx:alpine
 
+LABEL org.opencontainers.image.source="https://github.com/1p-dev/fold-community-ui" \
+  org.opencontainers.image.url="https://1p.dev" \
+  org.opencontainers.image.licenses="Apache-2.0" \
+  org.opencontainers.image.title="Fold Community UI" \
+  org.opencontainers.image.description="Web interface for the Fold Community semantic memory server"
+
 # Copy custom nginx config
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 

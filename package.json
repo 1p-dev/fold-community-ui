@@ -1,7 +1,13 @@
 {
-  "name": "ui",
+  "name": "fold-community-ui",
   "private": true,
   "version": "0.5.55",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/1p-dev/fold-community-ui.git"
+  },
+  "homepage": "https://github.com/1p-dev/fold-community-ui",
   "type": "module",
   "scripts": {
     "dev": "vite",
