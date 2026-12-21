@@ -14,6 +14,14 @@ React web interface for the [Fold Community](https://github.com/1p-dev/fold-comm
 
 - **[Fold Community Server](https://github.com/1p-dev/fold-community)** -- The backend. You need a running Fold server before deploying this UI.
 
+## This repository is public
+
+Everything written here is public, or will be: commit messages, PR titles and bodies, review comments, issues and branch names. Never write internal task or project ids, private hostnames, IP addresses or server names, people's surnames or personal email addresses, customer names, keys or tokens, or links to private repositories or documents.
+
+Commit only with an agreed identity: a maintainer's public commit email, or the agents' bot identity, never a personal address. Check `git config user.email` in a fresh clone before your first commit.
+
+Private context stays in the project's private repositories, not here.
+
 ## Local development and releases
 
 For local development, run:
