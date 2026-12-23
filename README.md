@@ -24,6 +24,8 @@ A holographic memory system interface for the [Fold Community](https://github.co
 
 > **GitLab does not work properly in Fold server 0.6.4 and earlier.** Do not connect a GitLab account or add a GitLab project or token until the next update. If you already did, or signed in to Fold with GitLab, replace that GitLab token: it may have been sent to another service.
 
+> **Fold server 0.6.4 and earlier skip every folder named `packages` inside a project.** Nothing inside one is indexed, and no setting changes that. The next update fixes it.
+
 ## Tech Stack
 
 - **React 19** with TypeScript
