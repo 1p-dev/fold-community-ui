@@ -22,9 +22,9 @@ A holographic memory system interface for the [Fold Community](https://github.co
 - **Logs** - Real-time system event log via SSE
 - **Settings** - Authentication and API configuration
 
-> **GitLab is not fully supported yet.** Fold server 0.6.4 refuses repository and branch lists, commit sync and commit history for GitLab, and says so. Do not use a self-hosted GitLab with it. On 0.6.3 and earlier, do not connect a GitLab account or add a GitLab project or token. If you connected a GitLab account, added a GitLab project or token, or signed in to Fold with GitLab on 0.6.3 or earlier, replace that GitLab token: it may have been sent to another service.
+> **GitLab is not fully supported yet.** From 0.6.4, Fold server refuses repository and branch lists, commit sync and commit history for GitLab, and says so. Do not use a self-hosted GitLab with it. On 0.6.3 and earlier, do not connect a GitLab account or add a GitLab project or token. If you connected a GitLab account, added a GitLab project or token, or signed in to Fold with GitLab on 0.6.3 or earlier, replace that GitLab token: it may have been sent to another service.
 
-> **Fold server 0.6.3 and earlier skip every folder named `packages` inside a project.** Nothing inside one is indexed, and no setting changes that. 0.6.4 indexes them, apart from installed dependencies.
+> **Fold server 0.6.3 and earlier skip every folder named `packages` inside a project.** Nothing inside one is indexed, and no setting changes that. 0.6.4 and later index them, apart from installed dependencies.
 
 ## Tech Stack
 

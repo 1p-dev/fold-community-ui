@@ -2,23 +2,31 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { api } from '../lib/api';
 
-interface User {
+export interface User {
   id: string;
   email: string;
   name: string;
   roles: string[];
 }
 
+export function formatAuthUserLabel(user: User): string {
+  if (user.name && user.email && user.name !== user.email) {
+    return `${user.name} (${user.email})`;
+  }
+  return user.email || user.name || user.id;
+}
+
 interface AuthState {
   token: string | null;
   user: User | null;
+  sessionUser: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
 
   // Actions
   setToken: (token: string) => void;
-  clearAuth: () => void;
+  clearAuth: () => Promise<void>;
   fetchUser: () => Promise<void>;
   bootstrap: (bootstrapToken: string, email: string, name: string) => Promise<string>;
 }
@@ -28,6 +36,7 @@ export const useAuth = create<AuthState>()(
     (set, get) => ({
       token: null,
       user: null,
+      sessionUser: null,
       isAuthenticated: false,
       isLoading: false,
       error: null,
@@ -37,23 +46,72 @@ export const useAuth = create<AuthState>()(
         set({ token, isAuthenticated: true });
       },
 
-      clearAuth: () => {
+      clearAuth: async () => {
         api.setToken(null);
-        set({ token: null, user: null, isAuthenticated: false, error: null });
+        try {
+          await api.logout();
+        } catch {
+          // Ignore when no browser session cookie is active or already expired.
+        }
+        set({
+          token: null,
+          user: null,
+          sessionUser: null,
+          isAuthenticated: false,
+          error: null,
+        });
       },
 
       fetchUser: async () => {
         const { token } = get();
-        if (!token) return;
 
         set({ isLoading: true, error: null });
-        try {
+        if (token) {
           api.setToken(token);
-          const user = await api.getMe();
-          set({ user, isAuthenticated: true, isLoading: false });
-        } catch (err) {
+          const [tokenResult, sessionResult] = await Promise.allSettled([
+            api.getMe(),
+            api.getSessionMe(),
+          ]);
+          const sessionUser =
+            sessionResult.status === 'fulfilled' ? sessionResult.value : null;
+
+          if (tokenResult.status === 'fulfilled') {
+            set({
+              user: tokenResult.value,
+              sessionUser,
+              isAuthenticated: true,
+              isLoading: false,
+              error: null,
+            });
+          } else {
+            const err = tokenResult.reason;
+            set({
+              error: err instanceof Error ? err.message : 'Failed to fetch user',
+              user: null,
+              sessionUser,
+              isAuthenticated: false,
+              isLoading: false,
+            });
+          }
+          return;
+        }
+
+        api.setToken(null);
+        try {
+          const sessionUser = await api.getSessionMe();
           set({
-            error: err instanceof Error ? err.message : 'Failed to fetch user',
+            user: sessionUser,
+            sessionUser,
+            isAuthenticated: true,
+            isLoading: false,
+            error: null,
+          });
+        } catch {
+          // A missing cookie session on initial load is the normal signed-out state.
+          set({
+            error: null,
+            user: null,
+            sessionUser: null,
             isLoading: false,
             isAuthenticated: false,
           });

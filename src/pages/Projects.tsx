@@ -1,8 +1,10 @@
 import { useState, useRef, useCallback, useMemo, Suspense, lazy } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import useSWR, { mutate } from 'swr';
 import { api } from '../lib/api';
 import type { Project } from '../lib/api';
+import { useAuth } from '../stores/auth';
 import { EmptyState, Pagination } from '../components/ui';
 import { ProjectCard } from './projects/ProjectCard';
 import styles from './Projects.module.css';
@@ -12,6 +14,9 @@ const CreateProjectWizard = lazy(() => import('./projects/CreateProjectWizard'))
 const PAGE_SIZE = 24;
 
 export function Projects() {
+  const navigate = useNavigate();
+  const { token } = useAuth();
+  const hasToken = Boolean(token);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -34,10 +39,10 @@ export function Projects() {
     setCurrentPage(1);
   }, []);
 
-  // Projects data -- compound key for per-view caching
+  // Projects data -- compound key for per-view caching (server /projects routes require an API token)
   const swrKey = ['projects', debouncedSearch, groupFilter, currentPage];
   const { data, isLoading } = useSWR(
-    swrKey,
+    hasToken ? swrKey : null,
     () => api.listProjects({
       limit: PAGE_SIZE,
       offset: (currentPage - 1) * PAGE_SIZE,
@@ -56,7 +61,7 @@ export function Projects() {
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
   // Group names for filter dropdown + wizard autocomplete
-  const { data: groupsData } = useSWR('project-groups', () => api.getProjectGroups(), {
+  const { data: groupsData } = useSWR(hasToken ? 'project-groups' : null, () => api.getProjectGroups(), {
     revalidateOnFocus: false,
     dedupingInterval: 60000,
   });
@@ -116,16 +121,18 @@ export function Projects() {
           <h1 className={styles.pageTitle}>Projects</h1>
           <p className={styles.pageSubtitle}>Manage your memory projects</p>
         </div>
-        <button className={styles.createBtn} onClick={() => setIsCreateOpen(true)}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          New Project
-        </button>
+        {hasToken && (
+          <button className={styles.createBtn} onClick={() => setIsCreateOpen(true)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            New Project
+          </button>
+        )}
       </div>
 
       {/* Search and filter toolbar */}
-      {(!showEmpty || showSkeleton) && (
+      {hasToken && (!showEmpty || showSkeleton) && (
         <div className={styles.toolbar}>
           <div className={styles.searchWrapper}>
             <svg className={styles.searchIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -161,7 +168,22 @@ export function Projects() {
       )}
 
       {/* Content */}
-      {showSkeleton ? (
+      {!hasToken ? (
+        <EmptyState
+          icon={
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0110 0v4" />
+            </svg>
+          }
+          title="API token required"
+          description="Projects and memories require an API token in addition to a browser session. Add an API token in Settings → API Token to view and manage projects."
+          action={{
+            label: 'Open Settings',
+            onClick: () => navigate('/settings'),
+          }}
+        />
+      ) : showSkeleton ? (
         <div className={styles.projectGrid}>
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className={`${styles.projectCard} ${styles.skeletonCard}`}>

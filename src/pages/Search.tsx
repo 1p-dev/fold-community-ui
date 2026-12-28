@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
+import { useAuth } from '../stores/auth';
 import { useProject } from '../stores/project';
 import type { SearchResult, MemorySource } from '../lib/api';
 import { EmptyState, SourceBadge } from '../components/ui';
@@ -18,6 +19,7 @@ const SOURCE_LABELS: Record<MemorySource, string> = {
 
 export function Search() {
   const navigate = useNavigate();
+  const { token } = useAuth();
   const { selectedProjectId } = useProject();
   const selectedProject = selectedProjectId;
   const [selectedSource, setSelectedSource] = useState<MemorySource | null>(null);
@@ -34,7 +36,7 @@ export function Search() {
   const [selectedResult, setSelectedResult] = useState<SearchResult | null>(null);
 
   // Projects are fetched by ProjectSelector, but we warm the cache here
-  useSWR('projects', () => api.listProjects());
+  useSWR(token ? 'projects' : null, () => api.listProjects());
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();

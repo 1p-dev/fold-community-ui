@@ -315,7 +315,7 @@ export function Layout() {
             </span>
           </div>
           {isAuthenticated && (
-            <button onClick={clearAuth} className={styles.logoutBtn}>
+            <button onClick={() => { void clearAuth(); }} className={styles.logoutBtn}>
               Logout
             </button>
           )}

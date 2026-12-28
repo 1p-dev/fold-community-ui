@@ -19,16 +19,20 @@ import { api } from './lib/api';
 function App() {
   const { token, fetchUser } = useAuth();
 
-  // Sync token to api module whenever it changes (including after hydration)
+  // Sync token to api module and resolve both the API-token user (if any) and
+  // any browser session cookie. Returning from OAuth login (/?login=success)
+  // keeps any stored API token so token-only routes (/projects, /memories)
+  // continue working while the browser session is detected separately.
   useEffect(() => {
-    api.setToken(token);
-  }, [token]);
-
-  // Attempt to fetch user on mount if we have a token
-  useEffect(() => {
-    if (token) {
-      fetchUser();
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('login') === 'success') {
+      params.delete('login');
+      const remaining = params.toString();
+      const nextUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', nextUrl);
     }
+    api.setToken(token);
+    void fetchUser();
   }, [token, fetchUser]);
 
   return (

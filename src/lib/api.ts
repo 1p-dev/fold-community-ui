@@ -346,8 +346,11 @@ export interface AuthProvider {
 
 export interface LLMProvider {
   id: string;
-  name: 'gemini' | 'openai' | 'anthropic' | 'openrouter' | 'openai_compat';
+  /** A provider type such as 'gemini', or a label whose type is in config.provider_type */
+  name: string;
   enabled: boolean;
+  /** Used only by the projects that name it. Absent on servers without this setting. */
+  projects_only?: boolean;
   priority: number;
   auth_type: 'api_key' | 'oauth';
   has_api_key: boolean;
@@ -390,7 +393,10 @@ export interface EmbeddingProvider {
 }
 
 export interface LLMProviderCreateRequest {
-  name: 'gemini' | 'openai' | 'anthropic' | 'openrouter' | 'openai_compat';
+  name: string;
+  /** Set when name is a label rather than a provider type */
+  provider_type?: string;
+  projects_only?: boolean;
   enabled?: boolean;
   priority?: number;
   auth_type?: 'api_key' | 'oauth';
@@ -406,6 +412,30 @@ export interface EmbeddingProviderCreateRequest {
   auth_type?: 'api_key';
   api_key?: string;
   config?: Record<string, any>;
+}
+
+/** The LLM provider a project uses; null means the server's own providers. */
+export interface ProjectLLMProvider {
+  project_id: string;
+  provider: { id: string; name: string; enabled: boolean } | null;
+}
+
+export interface LLMProviderTokenUsage {
+  provider_id: string | null;
+  provider_name: string | null;
+  project_id: string;
+  project_name: string;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  requests: number;
+  estimated_requests: number;
+}
+
+export interface LLMTokenUsage {
+  from: string;
+  until: string;
+  usage: LLMProviderTokenUsage[];
 }
 
 // Claude Code Provider
@@ -448,12 +478,18 @@ export interface ApiTokenInfo {
   last_used: string | null;
   expires_at: string | null;
   revoked_at: string | null;
+  /** Projects the token is limited to; null or absent means no limit */
+  project_ids?: string[] | null;
+  read_only?: boolean;
 }
 
 export interface CreateTokenRequest {
   name: string;
   scopes?: string[];
   expires_in_days?: number;
+  /** Projects to limit the token to; leave out for no limit */
+  project_ids?: string[];
+  read_only?: boolean;
 }
 
 export interface CreateTokenResponse {
@@ -463,6 +499,9 @@ export interface CreateTokenResponse {
   token_prefix: string;
   created_at: string;
   expires_at: string | null;
+  /** Limits the server stored; absent on servers without limited tokens */
+  project_ids?: string[] | null;
+  read_only?: boolean;
 }
 
 export interface ApiError {
@@ -555,14 +594,16 @@ class FoldApiClient {
     const response = await fetch(`${API_BASE}${endpoint}`, {
       ...options,
       headers,
+      credentials: 'same-origin',
     });
 
     if (!response.ok) {
-      const error: ApiError = await response.json().catch(() => ({
+      // The server nests its errors: {"error": {"code", "message"}}
+      const body: Partial<ApiError> & { error?: Partial<ApiError> } = await response.json().catch(() => ({
         code: 'UNKNOWN',
         message: response.statusText,
       }));
-      throw new Error(error.message || 'API request failed');
+      throw new Error(body.error?.message || body.message || 'API request failed');
     }
 
     const text = await response.text();
@@ -860,6 +901,30 @@ class FoldApiClient {
     return this._fetch('/auth/me');
   }
 
+  // Probe the browser session cookie only (never sends Authorization: Bearer),
+  // so the UI can tell whether a fold_session cookie exists alongside an API token.
+  async getSessionMe(): Promise<{
+    id: string;
+    email: string;
+    name: string;
+    roles: string[];
+  }> {
+    const response = await fetch(`${API_BASE}/auth/me`, {
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+    });
+
+    if (!response.ok) {
+      const error: ApiError = await response.json().catch(() => ({
+        code: 'UNKNOWN',
+        message: response.statusText,
+      }));
+      throw new Error(error.message || 'API request failed');
+    }
+
+    return response.json();
+  }
+
   // LLM Providers
   async listLLMProviders(): Promise<LLMProvider[]> {
     return this._fetch<LLMProvider[]>('/providers/llm');
@@ -882,6 +947,21 @@ class FoldApiClient {
   async deleteLLMProvider(id: string): Promise<void> {
     return this._fetch<void>(`/providers/llm/${id}`, {
       method: 'DELETE',
+    });
+  }
+
+  async getLLMTokenUsage(): Promise<LLMTokenUsage> {
+    return this._fetch<LLMTokenUsage>('/providers/llm/token-usage');
+  }
+
+  async getProjectLLMProvider(projectId: string): Promise<ProjectLLMProvider> {
+    return this._fetch<ProjectLLMProvider>(`/projects/${projectId}/llm-provider`);
+  }
+
+  async setProjectLLMProvider(projectId: string, providerId: string | null): Promise<ProjectLLMProvider> {
+    return this._fetch<ProjectLLMProvider>(`/projects/${projectId}/llm-provider`, {
+      method: 'PUT',
+      body: JSON.stringify({ provider_id: providerId }),
     });
   }
 
@@ -1103,19 +1183,30 @@ class FoldApiClient {
     });
   }
 
-  async createUserApiToken(
-    userId: string,
-    name: string,
-    expiresInDays?: number
-  ): Promise<{ id: string; name: string; token: string; token_prefix: string; created_at: string; expires_at?: string }> {
-    return this._fetch<any>('/auth/tokens', {
+  async createUserApiToken(userId: string, data: CreateTokenRequest): Promise<CreateTokenResponse> {
+    const created = await this._fetch<CreateTokenResponse>('/auth/tokens', {
       method: 'POST',
-      body: JSON.stringify({
-        name,
-        expires_in_days: expiresInDays,
-        user_id: userId,
-      }),
+      body: JSON.stringify({ ...data, user_id: userId }),
     });
+
+    // A server without limited tokens ignores the limits and returns a token
+    // with full access. Never hand that out as the limited one asked for.
+    const wanted = data.project_ids;
+    const stored = created.project_ids ?? [];
+    const projectsMatch =
+      !wanted || (stored.length === wanted.length && wanted.every((id) => stored.includes(id)));
+    if (!projectsMatch || (data.read_only && created.read_only !== true)) {
+      try {
+        await this.revokeUserApiToken(userId, created.id);
+      } catch {
+        throw new Error(
+          `The server ignored the limits and created "${created.name}" with full access. Revoke it now.`
+        );
+      }
+      throw new Error('This Fold server cannot limit tokens, so no token was kept. Update the server first.');
+    }
+
+    return created;
   }
 }
 
@@ -1127,6 +1218,7 @@ export const api = {
   setToken: (token: string | null) => apiClient.setToken(token),
   getToken: () => apiClient.getToken(),
   getMe: () => apiClient.getMe(),
+  getSessionMe: () => apiClient.getSessionMe(),
   bootstrap: (data: BootstrapRequest) => apiClient.bootstrap(data),
   getAuthProviders: () => apiClient.getAuthProviders(),
 
@@ -1245,6 +1337,10 @@ export const api = {
   updateLLMProvider: (id: string, data: Partial<LLMProviderCreateRequest>) => apiClient.updateLLMProvider(id, data),
   deleteLLMProvider: (id: string) => apiClient.deleteLLMProvider(id),
   testLLMProvider: (id: string) => apiClient.testLLMProvider(id),
+  getLLMTokenUsage: () => apiClient.getLLMTokenUsage(),
+  getProjectLLMProvider: (projectId: string) => apiClient.getProjectLLMProvider(projectId),
+  setProjectLLMProvider: (projectId: string, providerId: string | null) =>
+    apiClient.setProjectLLMProvider(projectId, providerId),
   getProviderOAuthUrl: (providerType: 'llm' | 'embedding', providerName: 'anthropic', mode?: 'console' | 'max') =>
     apiClient.getProviderOAuthUrl(providerType, providerName, mode),
 
@@ -1372,8 +1468,8 @@ export const api = {
 
   // Admin token management (admin only)
   listUserApiTokens: (userId: string) => apiClient.listUserApiTokens(userId),
-  createUserApiToken: (userId: string, name: string, expiresInDays?: number) =>
-    apiClient.createUserApiToken(userId, name, expiresInDays),
+  createUserApiToken: (userId: string, data: CreateTokenRequest) =>
+    apiClient.createUserApiToken(userId, data),
   revokeUserApiToken: (userId: string, tokenId: string) => apiClient.revokeUserApiToken(userId, tokenId),
 
   // User management (admin only)

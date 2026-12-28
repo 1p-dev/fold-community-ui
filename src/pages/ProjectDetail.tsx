@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import type { Project, ProjectStatus, GitHubBranch, FlushResult } from '../lib/api';
 import { useAuth } from '../stores/auth';
 import { ProjectSettings } from '../components/ProjectSettings';
+import { ProjectLLMProvider } from '../components/ProjectLLMProvider';
 import { ProjectMemberManager } from '../components/ProjectMemberManager';
 import { Modal } from '../components/ui';
 import styles from './ProjectDetail.module.css';
@@ -862,6 +863,7 @@ function AdvancedSettings({ projectId }: { projectId: string }) {
 
   return (
     <div className={styles.advancedPanel}>
+      {isAdmin && <ProjectLLMProvider projectId={projectId} />}
       <div className={styles.dangerZone}>
         <h3 className={styles.dangerTitle}>Danger Zone</h3>
 
