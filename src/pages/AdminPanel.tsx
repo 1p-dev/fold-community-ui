@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import useSWR, { mutate } from 'swr';
 import { api } from '../lib/api';
+import type { Project } from '../lib/api';
 import { useToast } from '../components/ToastContext';
 import { useAuth } from '../stores/auth';
 import { Modal } from '../components/ui';
@@ -31,8 +32,26 @@ interface GroupMember {
   created_at: string;
 }
 
+const EMPTY_TOKEN_FORM = {
+  name: '',
+  expiresInDays: undefined as number | undefined,
+  readOnly: false,
+  limitProjects: false,
+  projectIds: [] as string[],
+};
+
+/** Every project, page by page: the server returns at most 100 at a time. */
+async function fetchAllProjects(): Promise<Project[]> {
+  const all: Project[] = [];
+  for (;;) {
+    const page = await api.listProjects({ limit: 100, offset: all.length });
+    all.push(...page.projects);
+    if (page.projects.length === 0 || all.length >= page.total) return all;
+  }
+}
+
 export function AdminPanel() {
-  const { user } = useAuth();
+  const { user, token: storedToken } = useAuth();
   const { showToast } = useToast();
   const [mainTab, setMainTab] = useState<'users' | 'groups'>('users');
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
@@ -48,10 +67,7 @@ export function AdminPanel() {
   });
   const [userTokens, setUserTokens] = useState<any[]>([]);
   const [isCreateTokenOpen, setIsCreateTokenOpen] = useState(false);
-  const [createTokenData, setCreateTokenData] = useState({
-    name: '',
-    expiresInDays: undefined as number | undefined,
-  });
+  const [createTokenData, setCreateTokenData] = useState(EMPTY_TOKEN_FORM);
   const [newToken, setNewToken] = useState<any>(null);
 
   // Groups tab state
@@ -81,6 +97,11 @@ export function AdminPanel() {
     () => selectedGroup ? api.listGroupMembers(selectedGroup) : Promise.resolve([])
   );
 
+  // Server /projects routes require an API token; a browser session is not enough.
+  const { data: tokenProjects, error: tokenProjectsError } = useSWR<Project[]>(
+    storedToken && isCreateTokenOpen && createTokenData.limitProjects ? 'admin/token-projects' : null,
+    fetchAllProjects
+  );
 
   // Helper to get user display name
   const getUserDisplayName = (userId: string): string => {
@@ -147,15 +168,20 @@ export function AdminPanel() {
       showToast('Token name is required', 'error');
       return;
     }
+    if (createTokenData.limitProjects && createTokenData.projectIds.length === 0) {
+      showToast('Choose at least one project, or untick the project limit', 'error');
+      return;
+    }
     try {
-      const result = await api.createUserApiToken(
-        editingUser.id,
-        createTokenData.name,
-        createTokenData.expiresInDays
-      );
+      const result = await api.createUserApiToken(editingUser.id, {
+        name: createTokenData.name,
+        expires_in_days: createTokenData.expiresInDays,
+        project_ids: createTokenData.limitProjects ? createTokenData.projectIds : undefined,
+        read_only: createTokenData.readOnly,
+      });
       setNewToken(result);
       showToast('API token created', 'success');
-      setCreateTokenData({ name: '', expiresInDays: undefined });
+      setCreateTokenData(EMPTY_TOKEN_FORM);
       await handleFetchUserTokens(editingUser.id);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to create token', 'error');
@@ -308,6 +334,14 @@ export function AdminPanel() {
                                 Expires: {new Date(token.expires_at).toLocaleDateString()}
                               </span>
                             )}
+                            {token.read_only && <span className={styles.tokenExpiry}>Read-only</span>}
+                            {token.project_ids && (
+                              <span className={styles.tokenExpiry}>
+                                {token.project_ids.length === 1
+                                  ? '1 project'
+                                  : `${token.project_ids.length} projects`}
+                              </span>
+                            )}
                           </div>
                         </div>
                         <button
@@ -370,6 +404,55 @@ export function AdminPanel() {
                 placeholder="Leave empty for no expiry"
                 min="1"
               />
+            </div>
+            <div className={styles.formGroup}>
+              <label className={styles.checkboxLabel}>
+                <input
+                  type="checkbox"
+                  checked={createTokenData.readOnly}
+                  onChange={(e) => setCreateTokenData({ ...createTokenData, readOnly: e.target.checked })}
+                />
+                <span>Read-only: can search and read, but not change anything</span>
+              </label>
+              <label className={styles.checkboxLabel}>
+                <input
+                  type="checkbox"
+                  checked={createTokenData.limitProjects}
+                  onChange={(e) => setCreateTokenData({ ...createTokenData, limitProjects: e.target.checked })}
+                />
+                <span>Limit to chosen projects</span>
+              </label>
+              {createTokenData.limitProjects && (
+                <div className={styles.projectChoices}>
+                  {!storedToken && (
+                    <span>
+                      API token required: listing projects needs an API token in addition to a browser
+                      session. Add one in Settings → API Token, or untick this to create a key for all
+                      of the user's projects.
+                    </span>
+                  )}
+                  {tokenProjectsError && <span>Could not load projects</span>}
+                  {storedToken && !tokenProjectsError && !tokenProjects && <span>Loading projects...</span>}
+                  {tokenProjects?.length === 0 && <span>No projects</span>}
+                  {tokenProjects?.map((project) => (
+                    <label key={project.id} className={styles.checkboxLabel}>
+                      <input
+                        type="checkbox"
+                        checked={createTokenData.projectIds.includes(project.id)}
+                        onChange={(e) =>
+                          setCreateTokenData({
+                            ...createTokenData,
+                            projectIds: e.target.checked
+                              ? [...createTokenData.projectIds, project.id]
+                              : createTokenData.projectIds.filter((id) => id !== project.id),
+                          })
+                        }
+                      />
+                      <span>{project.name}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
             </div>
             <div className={styles.formActions}>
               <button className={styles.btnPrimary} onClick={handleCreateToken}>

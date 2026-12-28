@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useSWR from 'swr';
 import { api } from '../../lib/api';
+import { useAuth } from '../../stores/auth';
 import styles from './ui.module.css';
 
 interface ProjectSelectorProps {
@@ -15,7 +16,8 @@ export function ProjectSelector({ value, onChange, placeholder = 'Select project
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
-  const { data: projectsData } = useSWR('projects', () => api.listProjects());
+  const { token } = useAuth();
+  const { data: projectsData } = useSWR(token ? 'projects' : null, () => api.listProjects());
   const projects = projectsData?.projects;
 
   const selectedProject = projects?.find((p) => p.id === value);

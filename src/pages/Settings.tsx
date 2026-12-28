@@ -3,14 +3,16 @@ import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import useSWR, { mutate } from 'swr';
 import { api, API_BASE } from '../lib/api';
+import { LLMTokenUsage } from '../components/LLMTokenUsage';
+import { llmProviderLabel, llmProviderType } from '../lib/llmProviders';
 import type { LLMProvider, LLMProviderCreateRequest, EmbeddingProvider, EmbeddingProviderCreateRequest, ConnectedAccount } from '../lib/api';
-import { useAuth } from '../stores/auth';
+import { useAuth, formatAuthUserLabel } from '../stores/auth';
 import { Modal } from '../components/ui';
 import { useToast } from '../components/ToastContext';
 import styles from './Settings.module.css';
 
 export function Settings() {
-  const { token, isAuthenticated, setToken, clearAuth, bootstrap, error } = useAuth();
+  const { token, user, sessionUser, isAuthenticated, setToken, clearAuth, bootstrap, error } = useAuth();
   const { showToast } = useToast();
   const [mainTab, setMainTab] = useState<'token' | 'oauth' | 'bootstrap' | 'accounts' | 'llm' | 'embedding'>('token');
 
@@ -205,12 +207,15 @@ export function Settings() {
     setTimeout(() => setTokenSaved(false), 2000);
   };
 
-  // Connected accounts helpers
-  const connectUrl = (provider: string) => {
-    const t = api.getToken();
-    const base = `${API_BASE}/auth/connect/${provider}`;
-    return t ? `${base}?token=${encodeURIComponent(t)}` : base;
-  };
+  const isTokenAuth = Boolean(token);
+  const hasBrowserSession = Boolean(sessionUser);
+  const hasUserMismatch = Boolean(token && user && sessionUser && user.id !== sessionUser.id);
+  const sessionUserLabel = sessionUser ? formatAuthUserLabel(sessionUser) : null;
+  const tokenUserLabel = token && user ? formatAuthUserLabel(user) : null;
+
+  // Connected accounts helpers — account linking requires a browser session cookie
+  // (never pass an API token in the URL).
+  const connectUrl = (provider: string) => `${API_BASE}/auth/connect/${provider}`;
 
   const handleConnectClick = () => {
     const connections = connectionsData?.connections || [];
@@ -283,7 +288,7 @@ export function Settings() {
   const githubProvider = providers?.providers?.find((p: { id: string }) => p.id === 'github');
   const appSlug = githubProvider?.app_slug;
   const manageAccessUrl = appSlug
-    ? `https://github.com/apps/${appSlug}/installations/new`
+    ? hasBrowserSession ? `${connectUrl('github')}?install=true` : `https://github.com/apps/${appSlug}/installations/new`
     : githubProvider?.client_id
       ? `https://github.com/settings/connections/applications/${githubProvider.client_id}`
       : null;
@@ -313,22 +318,27 @@ export function Settings() {
 
     try {
       if (mainTab === 'llm') {
-        // Build config object from form fields
-        const config: Record<string, any> = {};
+        // The server replaces config whole, so start from what is stored: keys this
+        // form doesn't show (extra headers, timeouts, the type) must survive an edit
+        const config: Record<string, any> = { ...editingProvider?.config };
         const model = formData.get('model') as string;
         if (model) config.model = model;
-        const endpoint = formData.get('endpoint') as string;
+        else delete config.model;
+        // Only some types show an endpoint field; for the others keep the stored one
+        const endpoint = formData.get('endpoint') as string | null;
         if (endpoint) config.endpoint = endpoint;
-
-        const providerName = formData.get('name') as LLMProviderCreateRequest['name'];
+        else if (endpoint === '') delete config.endpoint;
 
         // For openai_compat, store provider_type in config so the backend dispatches correctly
-        if (providerName === 'openai_compat') {
+        if (selectedProviderName === 'openai_compat') {
           config.provider_type = 'openai_compat';
         }
 
+        const label = (formData.get('label') as string | null)?.trim();
         const data: LLMProviderCreateRequest = {
-          name: providerName,
+          name: label || selectedProviderName,
+          provider_type: label ? selectedProviderName : undefined,
+          projects_only: formData.get('projects_only') === 'on',
           auth_type: formData.get('auth_type') as 'api_key' | 'oauth',
           api_key: (formData.get('api_key') as string)?.trim() || undefined,
           priority: formData.get('priority') ? Number(formData.get('priority')) : undefined,
@@ -453,7 +463,7 @@ export function Settings() {
 
   const openEditModal = (provider: LLMProvider | EmbeddingProvider) => {
     setEditingProvider(provider);
-    setSelectedProviderName(provider.name);
+    setSelectedProviderName(mainTab === 'llm' ? llmProviderType(provider as LLMProvider) : provider.name);
     setSelectedAuthType((provider as LLMProvider).auth_type || 'api_key');
     setModelValue((provider.config?.model as string) || '');
     setAvailableModels([]);
@@ -531,15 +541,30 @@ export function Settings() {
                   {isAuthenticated ? 'Authenticated' : 'Not Authenticated'}
                 </div>
                 {isAuthenticated && (
-                  <button onClick={clearAuth} className={styles.clearBtn}>
-                    Clear Credentials
+                  <button
+                    onClick={() => {
+                      setTokenInput('');
+                      void clearAuth();
+                    }}
+                    className={styles.clearBtn}
+                  >
+                    {isTokenAuth && hasBrowserSession
+                      ? 'Sign Out & Clear Token'
+                      : isTokenAuth
+                        ? 'Clear Credentials'
+                        : 'Sign Out'}
                   </button>
                 )}
               </div>
             </div>
-            {error && (
+            {(error || hasUserMismatch) && (
               <div className={styles.cardContent}>
-                <p className={styles.error}>{error}</p>
+                {error && <p className={styles.error}>{error}</p>}
+                {hasUserMismatch && (
+                  <p className={styles.description}>
+                    API requests are using <strong>{tokenUserLabel}</strong> (API token), while the browser session is signed in as <strong>{sessionUserLabel}</strong>.
+                  </p>
+                )}
               </div>
             )}
           </motion.div>
@@ -752,24 +777,38 @@ export function Settings() {
           >
             <div className={styles.cardHeader}>
               <span className={styles.cardTitle}>Connected Accounts</span>
-              <div className={styles.connectActions}>
-                <a
-                  href={connectUrl('github')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.primaryBtn}
-                  onClick={handleConnectClick}
-                  style={{ textDecoration: 'none' }}
-                >
-                  Connect GitHub
-                </a>
-              </div>
+              {hasBrowserSession && (
+                <div className={styles.connectActions}>
+                  <a
+                    href={connectUrl('github')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.primaryBtn}
+                    onClick={handleConnectClick}
+                    style={{ textDecoration: 'none' }}
+                  >
+                    Connect GitHub
+                  </a>
+                </div>
+              )}
             </div>
 
             <div className={styles.cardContent}>
               <p className={styles.description}>
                 Connected accounts are used when creating projects from GitHub repositories. Tokens are refreshed automatically but expire after approximately 8 hours.
               </p>
+
+              {!hasBrowserSession && (
+                <div className={styles.providerHint}>
+                  Linking or reconnecting a GitHub or GitLab account requires a browser session, not an API token. Sign in through GitHub or GitLab in the <strong>OAuth Login</strong> tab (your saved API token will be kept), or paste a personal access token in the <strong>Manual Token</strong> tab when creating a project.
+                </div>
+              )}
+
+              {hasBrowserSession && hasUserMismatch && (
+                <div className={styles.providerHint}>
+                  Your browser session is signed in as <strong>{sessionUserLabel}</strong>, while your saved API token belongs to <strong>{tokenUserLabel}</strong>. Clicking Connect or Reconnect links the account to <strong>{sessionUserLabel}</strong>, whereas the list below shows accounts connected to <strong>{tokenUserLabel}</strong>.
+                </div>
+              )}
 
               {pollingForConnection && (
                 <div className={styles.providerHint}>
@@ -826,22 +865,25 @@ export function Settings() {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className={styles.testBtn}
+                                onClick={appSlug && hasBrowserSession ? handleConnectClick : undefined}
                                 style={{ textDecoration: 'none' }}
                                 title={appSlug ? 'Manage repository access on GitHub' : 'Manage organisation access on GitHub'}
                               >
                                 Manage
                               </a>
                             )}
-                            <a
-                              href={connectUrl(account.provider)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={styles.testBtn}
-                              onClick={handleConnectClick}
-                              style={{ textDecoration: 'none' }}
-                            >
-                              Reconnect
-                            </a>
+                            {hasBrowserSession && (
+                              <a
+                                href={connectUrl(account.provider)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={styles.testBtn}
+                                onClick={handleConnectClick}
+                                style={{ textDecoration: 'none' }}
+                              >
+                                Reconnect
+                              </a>
+                            )}
                             <button
                               className={styles.deleteBtn}
                               onClick={() => handleDisconnect(account)}
@@ -892,15 +934,13 @@ export function Settings() {
                 {llmProviders && llmProviders.length > 0 ? (
                   <div className={styles.providerList}>
                     {llmProviders.map((provider) => {
-                      const displayName = provider.name === 'openai_compat'
-                        ? 'OpenAI Compatible'
-                        : provider.name.charAt(0).toUpperCase() + provider.name.slice(1);
+                      const providerType = llmProviderType(provider);
                       const model = provider.config?.model as string | undefined;
 
                       return (
                         <div key={provider.id} className={styles.providerItem}>
                           <div className={styles.providerHeader}>
-                            <div className={styles.providerName}>{displayName}</div>
+                            <div className={styles.providerName}>{llmProviderLabel(provider.name)}</div>
                             <span className={`${styles.providerStatusBadge} ${provider.enabled ? styles.enabled : styles.disabled}`}>
                               <span className={styles.providerStatusDot} />
                               {provider.enabled ? 'Enabled' : 'Disabled'}
@@ -908,7 +948,10 @@ export function Settings() {
                           </div>
                           <div className={styles.providerBody}>
                             <div className={styles.providerMeta}>
-                              <span className={styles.providerType}>{provider.name}</span>
+                              <span className={styles.providerType}>{providerType}</span>
+                              {provider.projects_only && (
+                                <span className={styles.providerAuth}>Chosen projects only</span>
+                              )}
                               <span className={styles.providerAuth}>{provider.auth_type}</span>
                               {provider.has_api_key && (
                                 <span className={styles.providerAuth}>API Key Set</span>
@@ -919,7 +962,7 @@ export function Settings() {
                                 </span>
                               )}
                               {model && <span className={styles.providerModel}>{model}</span>}
-                              {provider.name === 'openai_compat' && provider.config?.endpoint && (
+                              {providerType === 'openai_compat' && provider.config?.endpoint && (
                                 <span className={styles.providerModel}>{provider.config.endpoint as string}</span>
                               )}
                               <span className={styles.providerPriority}>Priority: {provider.priority}</span>
@@ -963,6 +1006,20 @@ export function Settings() {
                     No LLM providers configured. Add a provider to enable AI-powered features.
                   </p>
                 )}
+              </div>
+            </motion.div>
+
+            <motion.div
+              className={styles.card}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <div className={styles.cardHeader}>
+                <span className={styles.cardTitle}>LLM Usage, Last 7 Days</span>
+              </div>
+              <div className={styles.cardContent}>
+                <LLMTokenUsage />
               </div>
             </motion.div>
           </>
@@ -1123,10 +1180,15 @@ export function Settings() {
                     setSelectedAuthType('api_key');
                   }
                 }}
+                // An LLM provider keeps its type: the server ignores a changed one
+                disabled={mainTab === 'llm' && !!editingProvider}
                 required
               >
                 {mainTab === 'llm' ? (
                   <>
+                    {!['gemini', 'openai', 'anthropic', 'openrouter', 'openai_compat'].includes(selectedProviderName) && (
+                      <option value={selectedProviderName}>{llmProviderLabel(selectedProviderName)}</option>
+                    )}
                     <option value="gemini">Gemini</option>
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic (Claude API)</option>
@@ -1142,6 +1204,21 @@ export function Settings() {
                   </>
                 )}
               </select>
+              {mainTab === 'llm' && !editingProvider && (
+                <div style={{ marginTop: '0.75rem' }}>
+                  <label className={styles.label} htmlFor="llm-provider-label">Name (optional)</label>
+                  <input
+                    id="llm-provider-label"
+                    type="text"
+                    name="label"
+                    className={styles.input}
+                    placeholder="team-a"
+                    pattern="[A-Za-z0-9_\-]{1,64}"
+                    title="Up to 64 letters, digits, hyphens or underscores"
+                  />
+                  <p className={styles.hint}>Needed for a second account of the same type.</p>
+                </div>
+              )}
               {mainTab === 'llm' && selectedProviderName === 'anthropic' && (
                 <div style={{ marginTop: '0.75rem' }}>
                   <label className={styles.label}>Authentication *</label>
@@ -1449,6 +1526,23 @@ export function Settings() {
                     <span>Enabled</span>
                   </label>
                 </div>
+
+                {mainTab === 'llm' && (
+                  <div className={styles.inputGroup}>
+                    <label className={styles.checkboxLabel}>
+                      <input
+                        type="checkbox"
+                        name="projects_only"
+                        defaultChecked={(editingProvider as LLMProvider | null)?.projects_only ?? false}
+                      />
+                      <span>Only for projects that choose it</span>
+                    </label>
+                    <p className={styles.description}>
+                      Keeps this account out of the server default, so no other project uses it.
+                      Choose it in a project's Advanced tab.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>

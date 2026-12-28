@@ -63,7 +63,7 @@ function getDatePresetRange(preset: DatePreset): { after?: string; before?: stri
 
 export function Memories() {
   const { selectedProjectId } = useProject();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const isAdmin = user?.roles?.includes('admin') ?? false;
   const selectedProject = selectedProjectId;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -135,7 +135,7 @@ export function Memories() {
   };
 
   // Projects are fetched by ProjectSelector, but we warm the cache here
-  useSWR('projects', () => api.listProjects());
+  useSWR(token ? 'projects' : null, () => api.listProjects());
 
   // Calculate date range based on preset or custom values
   const getDateFilters = () => {

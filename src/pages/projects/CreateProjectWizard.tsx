@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { api, API_BASE } from '../../lib/api';
 import type { ConnectedAccount, GitHubRepo, GitHubBranch, AuthProvider } from '../../lib/api';
+import { useAuth, formatAuthUserLabel } from '../../stores/auth';
 import { Modal } from '../../components/ui';
 import styles from '../Projects.module.css';
 
@@ -51,11 +52,14 @@ export default function CreateProjectWizard({ isOpen, onClose, onCreated, groupN
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [projectGroup, setProjectGroup] = useState('');
 
-  const connectUrl = (prov: string) => {
-    const token = api.getToken();
-    const base = `${API_BASE}/auth/connect/${prov}`;
-    return token ? `${base}?token=${encodeURIComponent(token)}` : base;
-  };
+  const { token, user, sessionUser } = useAuth();
+  const hasBrowserSession = Boolean(sessionUser);
+  const hasUserMismatch = Boolean(token && user && sessionUser && user.id !== sessionUser.id);
+  const sessionUserLabel = sessionUser ? formatAuthUserLabel(sessionUser) : null;
+  const tokenUserLabel = token && user ? formatAuthUserLabel(user) : null;
+
+  // Account linking requires a browser session cookie (never pass an API token in the URL).
+  const connectUrl = (prov: string) => `${API_BASE}/auth/connect/${prov}`;
 
   // Determine if auth is resolved
   const authResolved = provider === 'local' || (
@@ -270,7 +274,7 @@ export default function CreateProjectWizard({ isOpen, onClose, onCreated, groupN
   const providerClientId = githubProvider?.client_id;
   const manageAccessUrl = provider === 'github'
     ? appSlug
-      ? `https://github.com/apps/${appSlug}/installations/new`
+      ? hasBrowserSession ? `${connectUrl('github')}?install=true` : `https://github.com/apps/${appSlug}/installations/new`
       : providerClientId
         ? `https://github.com/settings/connections/applications/${providerClientId}`
         : null
@@ -379,15 +383,28 @@ export default function CreateProjectWizard({ isOpen, onClose, onCreated, groupN
                       ))}
                     </select>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <a
-                        href={connectUrl(provider)}
-                        target="_blank"
-                        rel="noopener"
-                        className={styles.connectLink}
-                        onClick={handleConnectClick}
-                      >
-                        + Connect another {providerLabel} account
-                      </a>
+                      {hasBrowserSession ? (
+                        <>
+                          <a
+                            href={connectUrl(provider)}
+                            target="_blank"
+                            rel="noopener"
+                            className={styles.connectLink}
+                            onClick={handleConnectClick}
+                          >
+                            + Connect another {providerLabel} account
+                          </a>
+                          {hasUserMismatch && (
+                            <span className={styles.hint}>
+                              Links to browser session user <strong>{sessionUserLabel}</strong> (your saved API token belongs to <strong>{tokenUserLabel}</strong>, so accounts linked to {sessionUserLabel} will not appear here).
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className={styles.hint}>
+                          To connect another {providerLabel} account, sign in through GitHub/GitLab in Settings (OAuth Login — your API token stays saved), or switch to Manual Token to paste a personal access token.
+                        </span>
+                      )}
                       {manageAccessUrl && (
                         <>
                           <a
@@ -395,6 +412,7 @@ export default function CreateProjectWizard({ isOpen, onClose, onCreated, groupN
                             target="_blank"
                             rel="noopener"
                             className={styles.connectLink}
+                            onClick={appSlug && hasBrowserSession ? handleConnectClick : undefined}
                           >
                             {manageAccessLabel}
                           </a>
@@ -406,20 +424,42 @@ export default function CreateProjectWizard({ isOpen, onClose, onCreated, groupN
                 ) : (
                   <div className={styles.connectPrompt}>
                     <p className={styles.hint}>No {providerLabel} accounts connected.</p>
-                    <a
-                      href={connectUrl(provider)}
-                      target="_blank"
-                      rel="noopener"
-                      className={styles.connectBtn}
-                      onClick={handleConnectClick}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3" />
-                      </svg>
-                      Connect {providerLabel}
-                    </a>
-                    {pollingForConnection && (
-                      <p className={styles.hint}>Waiting for authorisation...</p>
+                    {hasBrowserSession ? (
+                      <>
+                        {hasUserMismatch && (
+                          <p className={styles.hint}>
+                            Your browser session is signed in as <strong>{sessionUserLabel}</strong>, while your API token belongs to <strong>{tokenUserLabel}</strong>. Connecting below links the account to <strong>{sessionUserLabel}</strong>, not <strong>{tokenUserLabel}</strong>, so it will not appear in this list while using {tokenUserLabel}&apos;s token.
+                          </p>
+                        )}
+                        <a
+                          href={connectUrl(provider)}
+                          target="_blank"
+                          rel="noopener"
+                          className={styles.connectBtn}
+                          onClick={handleConnectClick}
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3" />
+                          </svg>
+                          Connect {providerLabel}
+                        </a>
+                        {pollingForConnection && (
+                          <p className={styles.hint}>Waiting for authorisation...</p>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <p className={styles.hint}>
+                          One-click {providerLabel} connect requires a browser session (sign in through GitHub/GitLab in Settings &rarr; OAuth Login; your API token stays saved). If you are signed in with an API token only, paste a personal access token instead.
+                        </p>
+                        <button
+                          type="button"
+                          className={styles.connectBtn}
+                          onClick={() => setAuthMethod('token')}
+                        >
+                          Use Manual Token
+                        </button>
+                      </>
                     )}
                   </div>
                 )}
